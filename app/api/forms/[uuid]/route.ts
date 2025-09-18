@@ -27,6 +27,7 @@ export async function PATCH(
   { params }: { params: { uuid: string } }
 ) {
   try {
+    const { uuid } = await params;
     const { buyerId } = await req.json();
     if (!buyerId) {
       return NextResponse.json({ message: "Missing buyerId." }, { status: 400 });
@@ -34,7 +35,7 @@ export async function PATCH(
 
     // Make sure the transaction exists and is not already completed
     const tx = await prisma.transation.findUnique({
-      where: { id: params.uuid },
+      where: { id: uuid },
     });
     if (!tx) {
       return NextResponse.json({ message: "Transaction not found." }, { status: 404 });
