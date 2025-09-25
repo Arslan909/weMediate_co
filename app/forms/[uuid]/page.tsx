@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { CheckCircle } from "lucide-react";
 
 interface TxData {
   id: string;
@@ -17,7 +19,6 @@ interface TxData {
 
 export default function BuyerForm() {
   const params = useParams();
-  const router = useRouter();
   const uuid = params.uuid as string;
 
   const [transaction, setTransaction] = useState<TxData | null>(null);
@@ -25,33 +26,46 @@ export default function BuyerForm() {
   const [buyerId, setBuyerId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // For local errors only (validation, etc.)
+  const [error, setError] = useState<string | null>(null);
+
   // Fetch transaction info
-  useEffect(() => {
-    async function fetchTx() {
-      const res = await fetch(`/api/forms/${uuid}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTransaction(data.transaction);
-      }
-      setLoading(false);
+  async function fetchTx() {
+    setLoading(true);
+    const res = await fetch(`/api/forms/${uuid}`);
+    if (res.ok) {
+      const data = await res.json();
+      setTransaction(data.transaction);
     }
+    setLoading(false);
+  }
+
+  useEffect(() => {
     fetchTx();
+    // eslint-disable-next-line
   }, [uuid]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
+
     const res = await fetch(`/api/forms/${uuid}`, {
-      method: "PATCH", // or POST, but PATCH fits the update pattern
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ buyerId }),
     });
+
     if (res.ok) {
-      alert("Info submitted! You will be added to the Discord channel soon.");
+      // Refetch transaction to get updated status; form will auto-hide if completed
+      await fetchTx();
       setBuyerId("");
-      // Optionally, redirect or show a thank you page!
     } else {
-      alert("Submission failed.");
+      const err = await res.json();
+      setError(
+        err.message ||
+          "Submission failed. Please check your username and try again.",
+      );
     }
     setSubmitting(false);
   }
@@ -71,51 +85,75 @@ export default function BuyerForm() {
     );
   }
 
+  if (transaction.status === "COMPLETED") {
+    return (
+      <div className="flex flex-col items-center min-h-screen px-2 pt-8">
+        <Card className="w-full max-w-md shadow-xl">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle className="text-green-500" />
+              Form Completed
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-green-700 py-2">
+              This transaction form has already been completed by the buyer.
+            </div>
+            <div className="text-sm text-gray-600 mt-2">
+              If you are the buyer, you do not need to fill it out again. If you
+              think this is a mistake, please contact support.
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-2">
-      <div className="w-full max-w-md bg-white shadow rounded p-6 space-y-5">
+    <div className="flex flex-col items-center min-h-screen px-2 pt-4">
+      <div className="w-full max-w-lg p-6 space-y-6">
         <div className="mb-4">
-          <h1 className="text-xl font-bold text-gray-800">Deal Confirmation</h1>
-          <p className="text-sm text-gray-500 mt-2">
-            Please confirm all details before proceeding. You cannot modify your
-            info after submitting.
+          <h1 className="text-2xl font-bold">Deal Confirmation</h1>
+          <p className="text-sm text-gray-600 mt-2">
+            Please confirm all details before proceeding. You will not be able
+            to edit these later.
           </p>
         </div>
-        <div>
-          <Label>Seller Discord ID</Label>
+        <div className="space-y-2">
+          <Label>Seller Discord Username</Label>
           <Input
             value={transaction.seller_id}
-            readOnly
+            disabled
             className="opacity-70 text-gray-600"
           />
         </div>
-        <div>
-          <Label>Product/Service</Label>
+        <div className="space-y-2">
+          <Label>Product</Label>
           <Input
             value={transaction.product}
-            readOnly
+            disabled
             className="opacity-70 text-gray-600"
           />
         </div>
-        <div>
+        <div className="space-y-2">
           <Label>Price</Label>
           <Input
-            value={`$${transaction.price}`}
-            readOnly
+            value={`Rs. ${transaction.price}`}
+            disabled
             className="opacity-70 text-gray-600"
           />
         </div>
-        <div>
+        <div className="space-y-2">
           <Label>Total with Commission (1%)</Label>
           <Input
-            value={`$${transaction.price + transaction.commission} (Commission: $${transaction.commission})`}
-            readOnly
+            value={`Rs. ${transaction.price + transaction.commission} (Commission: Rs. ${transaction.commission})`}
+            disabled
             className="opacity-70 text-gray-600"
           />
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="buyerId">Your Discord ID</Label>
+          <div className="space-y-2">
+            <Label htmlFor="buyerId">Your Discord Username</Label>
             <Input
               id="buyerId"
               type="text"
@@ -124,7 +162,7 @@ export default function BuyerForm() {
               disabled={submitting}
               required
               autoComplete="off"
-              placeholder="e.g., 123456789012345678"
+              placeholder="shasherazi"
             />
           </div>
           <div className="text-xs text-red-600">
@@ -132,6 +170,11 @@ export default function BuyerForm() {
             above product at this price and accept the commission fee.{" "}
             <b>You CANNOT alter this after submission.</b>
           </div>
+          {error && (
+            <div className="text-sm text-red-500 font-semibold py-1">
+              {error}
+            </div>
+          )}
           <Button
             type="submit"
             className="w-full"
