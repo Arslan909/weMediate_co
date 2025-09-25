@@ -132,6 +132,14 @@ exports.Prisma.TransationScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.ClientScalarFieldEnum = {
+  id: 'id',
+  discord_id: 'discord_id',
+  transaction_id: 'transaction_id',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -153,7 +161,8 @@ exports.Status = exports.$Enums.Status = {
 };
 
 exports.Prisma.ModelName = {
-  Transation: 'Transation'
+  Transation: 'Transation',
+  Client: 'Client'
 };
 
 /**

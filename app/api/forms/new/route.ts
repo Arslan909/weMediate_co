@@ -32,6 +32,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Create client entry for the seller
+    await prisma.client.create({
+      data: {
+        discord_id: discordId,
+        transaction_id: newTx.id,
+      },
+    });
+
     return NextResponse.json({
       message: "Transaction created.",
       id: newTx.id,
